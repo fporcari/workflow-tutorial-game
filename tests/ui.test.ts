@@ -3,6 +3,7 @@ import { startId, tree } from '../src/content'
 import { createRouter, findPath, hashForNode, nodeIdFromHash, routeFromHash } from '../src/ui/router'
 import type { Router } from '../src/ui/router'
 import { renderScene } from '../src/ui/scene'
+import type { ScenePhase } from '../src/ui/scene'
 import type { QuestionNode } from '../src/engine/types'
 
 const start = tree[startId] as QuestionNode
@@ -57,7 +58,7 @@ afterEach(() => {
 
 describe('renderScene', () => {
   it('shows the question and one card per choice', () => {
-    const scene = renderScene(start, 'it', undefined)
+    const scene = renderScene(start, 'it', undefined, [])
 
     expect(scene.querySelector('.scene__question')?.textContent).toBe(plain(start.question.it))
     expect(scene.querySelectorAll('.card')).toHaveLength(start.choices.length)
@@ -67,7 +68,7 @@ describe('renderScene', () => {
 
   it('renders markers as elements, never as literal characters', () => {
     const node = tree['entry-notes'] as QuestionNode
-    const scene = renderScene(node, 'it', undefined)
+    const scene = renderScene(node, 'it', undefined, [])
 
     expect(scene.textContent).not.toContain('`')
     expect(scene.textContent).not.toContain('**')
@@ -78,9 +79,88 @@ describe('renderScene', () => {
     const leaf = tree['free-claude']
     if (leaf?.kind !== 'leaf') throw new Error('free-claude must be a leaf')
 
-    const scene = renderScene(leaf, 'en', undefined)
+    const scene = renderScene(leaf, 'en', undefined, [])
     expect(scene.querySelector('.scene__title')?.textContent).toBe(plain(leaf.title.en))
     expect(scene.querySelector('.scene__skill')?.textContent).toContain(leaf.skill)
+  })
+})
+
+describe('the example on a card', () => {
+  /** A plan mid-run: one phase done, one running, one still to come. */
+  const PLAN: ScenePhase[] = [
+    { title: 'Catalogue page', state: 'x' },
+    { title: 'Cart and checkout', state: '>' },
+    { title: 'Order confirmation', state: ' ' },
+  ]
+
+  it('shows the case under the comment, behind its own tag', () => {
+    const scene = renderScene(start, 'it', undefined, [])
+    const example = scene.querySelector('.card__example')
+
+    expect(example?.querySelector('.card__example-tag')?.textContent).toBe('es.')
+    expect(example?.textContent).toContain(plain(start.choices[0]!.example!.it))
+  })
+
+  it('names the phase the mirror has running, not a position', () => {
+    const node = tree['run-workflow'] as QuestionNode
+    const scene = renderScene(node, 'it', undefined, PLAN)
+
+    expect(scene.textContent).toContain('Cart and checkout')
+    expect(scene.textContent).not.toContain('{running')
+  })
+
+  it('follows the run: the same card names the next phase on the next pass', () => {
+    const node = tree['execute-phase'] as QuestionNode
+    const advanced: ScenePhase[] = [
+      { title: 'Catalogue page', state: 'x' },
+      { title: 'Cart and checkout', state: 'x' },
+      { title: 'Order confirmation', state: '>' },
+    ]
+
+    expect(renderScene(node, 'it', undefined, PLAN).textContent).toContain('Cart and checkout')
+    expect(renderScene(node, 'it', undefined, advanced).textContent).toContain('Order confirmation')
+  })
+
+  it('names the red phase where the card is about a failure', () => {
+    const node = tree['repair-phase'] as QuestionNode
+    const failed: ScenePhase[] = [
+      { title: 'Catalogue page', state: 'x' },
+      { title: 'Cart and checkout', state: '!' },
+      { title: 'Order confirmation', state: ' ' },
+    ]
+
+    expect(renderScene(node, 'it', undefined, failed).textContent).toContain('Cart and checkout')
+  })
+
+  it('degrades to a readable phrase when no plan is in the mirror', () => {
+    const node = tree['repair-phase'] as QuestionNode
+
+    expect(renderScene(node, 'it', undefined, []).textContent).toContain('la fase rossa')
+    expect(renderScene(node, 'en', undefined, []).textContent).toContain('the red phase')
+    expect(renderScene(tree['finalize-workflow']!, 'it', undefined, []).textContent).toContain('fase 1')
+  })
+
+  it('closes the "and more remain" road when the plan is on its last phase', () => {
+    const node = tree['execute-phase'] as QuestionNode
+    const lastPhase: ScenePhase[] = [
+      { title: 'Catalogue page', state: 'x' },
+      { title: 'Cart and checkout', state: 'x' },
+      { title: 'Order confirmation', state: '>' },
+    ]
+
+    const blocked = renderScene(node, 'it', undefined, lastPhase).querySelector('.card--blocked')
+    expect(blocked).not.toBeNull()
+    expect((blocked as HTMLButtonElement).disabled).toBe(true)
+    expect(blocked?.textContent).toContain("l'ultima")
+    // Mid-plan the same card is a road like any other.
+    expect(renderScene(node, 'it', undefined, PLAN).querySelector('.card--blocked')).toBeNull()
+  })
+
+  it('leaves a passage without one: a single choice is not a fork', () => {
+    const node = tree['scope-workflow'] as QuestionNode
+
+    expect(node.choices).toHaveLength(1)
+    expect(renderScene(node, 'it', undefined, PLAN).querySelector('.card__example')).toBeNull()
   })
 })
 
@@ -115,20 +195,49 @@ describe('router', () => {
     expect(sceneNodeId(mount)).toBe(startId)
   })
 
-  it('swaps the visible strings when the language is toggled', () => {
-    const { mount, storage } = mountRouter()
+  it('wears the plugin mark, with its two brand colours', () => {
+    const { mount } = mountRouter()
+    const logo = mount.querySelector('.brand .logo')
 
-    mount.querySelector<HTMLButtonElement>('[data-lang="en"]')?.click()
+    expect(logo).not.toBeNull()
+    expect(mount.querySelector('.brand__eyebrow')?.textContent).toBe('CLAUDE CODE')
+    // Both halves of the mark answer the theme instead of being baked in.
+    const fills = [...logo!.querySelectorAll('rect')].map((rect) => rect.getAttribute('fill'))
+    expect(fills).toContain('var(--logo-ink)')
+    expect(fills).toContain('var(--accent)')
+  })
+
+  it('names the page in prose, in the header and in the tab', () => {
+    const { mount } = mountRouter()
+
+    const title = mount.querySelector('.header__title')?.textContent
+    expect(title).toBe('The phased workflow — tutorial')
+    // Never a slug: up there it would read as the workflow being walked.
+    expect(title).not.toMatch(/^[a-z0-9-]+$/)
+    expect(document.title).toBe(title)
+
+    mount.querySelector<HTMLButtonElement>('[data-lang="it"]')?.click()
+    expect(mount.querySelector('.header__title')?.textContent).toBe('Workflow a fasi — tutorial')
+    expect(document.title).toBe('Workflow a fasi — tutorial')
+  })
+
+  it('opens in English, and swaps every visible string when toggled', () => {
+    const { mount, storage } = mountRouter()
 
     expect(mount.querySelector('.scene__question')?.textContent).toBe(plain(start.question.en))
     expect(document.documentElement.lang).toBe('en')
-    expect(storage.get('lang')).toBe('en')
+
+    mount.querySelector<HTMLButtonElement>('[data-lang="it"]')?.click()
+
+    expect(mount.querySelector('.scene__question')?.textContent).toBe(plain(start.question.it))
+    expect(document.documentElement.lang).toBe('it')
+    expect(storage.get('lang')).toBe('it')
   })
 
-  it('starts in the language read from storage', () => {
-    const { mount } = mountRouter(new Map([['lang', 'en']]))
+  it('starts in the language read from storage, over the default', () => {
+    const { mount } = mountRouter(new Map([['lang', 'it']]))
 
-    expect(mount.querySelector('.scene__question')?.textContent).toBe(plain(start.question.en))
+    expect(mount.querySelector('.scene__question')?.textContent).toBe(plain(start.question.it))
   })
 
   it('opens a deep link on the node its hash names', () => {

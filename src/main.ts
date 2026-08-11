@@ -1,7 +1,6 @@
 import './style.css'
 import { startId, tree } from './content'
 import { createPanel } from './panel/panel'
-import { replay } from './panel/state'
 import { createRouter } from './ui/router'
 
 const app = document.querySelector<HTMLDivElement>('#app')
@@ -19,6 +18,6 @@ if (app) {
     tree,
     startId,
     mount: game,
-    onNavigate: (engine, lang) => panel.update(replay(tree, engine.path()), lang),
+    onNavigate: (_engine, lang, state) => panel.update(state, lang),
   }).start()
 }

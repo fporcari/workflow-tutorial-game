@@ -77,6 +77,59 @@ describe('applyEffect', () => {
     expect(state.commits).toEqual(['wf: plan', 'wf(phase 1): a'])
   })
 
+  it('takes the phase commit message from the plan it is given', () => {
+    const seeded = [
+      { kind: 'phaseAdded', title: 'One' },
+      { kind: 'phaseAdded', title: 'Two' },
+    ] satisfies PanelEffect[]
+    const state = seeded.reduce<PanelState>(applyEffect, EMPTY_PANEL)
+
+    expect(applyEffect(state, { kind: 'phaseCommit', index: 0 }).commits).toEqual([
+      'wf(phase 1): One',
+    ])
+    expect(applyEffect(state, { kind: 'phaseCommit', index: 1, failed: true }).commits).toEqual([
+      'wf(phase 2): FAILED — Two',
+    ])
+    expect(applyEffect(state, { kind: 'phaseCommit', index: 7 })).toEqual(state)
+  })
+
+  it('closes every phase still open, whatever the plan holds', () => {
+    const seeded = [
+      { kind: 'phaseAdded', title: 'One' },
+      { kind: 'phaseAdded', title: 'Two' },
+      { kind: 'phaseAdded', title: 'Three' },
+      { kind: 'phaseState', index: 0, state: 'x' },
+      { kind: 'phaseCommit', index: 0 },
+      { kind: 'phaseState', index: 1, state: '!' },
+    ] satisfies PanelEffect[]
+    const state = applyEffect(seeded.reduce<PanelState>(applyEffect, EMPTY_PANEL), {
+      kind: 'phasesAllDone',
+    })
+
+    expect(state.phases.map((phase) => phase.state)).toEqual(['x', 'x', 'x'])
+    // The phase already done does not commit twice; the other two owe one each.
+    expect(state.commits).toEqual([
+      'wf(phase 1): One',
+      'wf(phase 2): Two',
+      'wf(phase 3): Three',
+    ])
+  })
+
+  it('names the squash commit after the plan in the mirror, and marks it delivered', () => {
+    const state = applyEffect({ ...EMPTY_PANEL, planSlug: 'demo' }, { kind: 'squashCommit' })
+    expect(state.commits).toEqual(['demo (squashed, .phased/ dropped)'])
+    expect(state.delivered).toBe(true)
+  })
+
+  it('records the workflow branch and the parent it was cut from', () => {
+    const state = applyEffect(EMPTY_PANEL, {
+      kind: 'branchCreated',
+      name: 'wf/demo',
+      parent: 'develop',
+    })
+    expect(state.branch).toEqual({ name: 'wf/demo', parent: 'develop' })
+  })
+
   it('never mutates the state it is given', () => {
     const before = applyEffect(EMPTY_PANEL, { kind: 'phaseAdded', title: 'One' })
     const snapshot = JSON.stringify(before)
@@ -91,14 +144,54 @@ describe('replay', () => {
     expect(replay(tree, [])).toEqual(EMPTY_PANEL)
   })
 
-  it('shows the plan on disk once /write-workflow has run', () => {
+  it('has nothing on disk until the mode question is answered', () => {
     const game = createGame(tree, startId)
     walk(game, 'entry-notes', 'entry-focus', 'scope-workflow', 'write-workflow', 'entry-mode')
 
-    const state = replay(tree, game.path())
-    expect(state.planSlug).toBe('workflow-tutorial-game')
-    expect(state.phases).toHaveLength(3)
-    expect(state.commits).toContain('wf: plan for workflow-tutorial-game')
+    expect(replay(tree, game.path())).toEqual(EMPTY_PANEL)
+  })
+
+  it('creates a different plan on each side of the mode fork', () => {
+    const toMode = () => {
+      const game = createGame(tree, startId)
+      walk(game, 'entry-notes', 'entry-focus', 'scope-workflow', 'write-workflow', 'entry-mode')
+      return game
+    }
+
+    const interactive = toMode()
+    walk(interactive, 'execute-phase')
+    const byHand = replay(tree, interactive.path())
+
+    const autonomous = toMode()
+    walk(autonomous, 'run-workflow')
+    const unattended = replay(tree, autonomous.path())
+
+    expect(byHand.planSlug).toBe('sales-storefront')
+    expect(byHand.commits).toContain('wf: plan for sales-storefront')
+    expect(unattended.planSlug).toBe('sales-backoffice')
+    expect(unattended.commits).toContain('wf: plan for sales-backoffice')
+
+    // The branch, and the parent it was cut from, exist from the first moment.
+    expect(byHand.branch).toEqual({ name: 'wf/sales-storefront', parent: 'main' })
+    expect(unattended.branch).toEqual({ name: 'wf/sales-backoffice', parent: 'develop' })
+
+    // Few large phases against many small ones: the fork's own lesson, mirrored.
+    expect(byHand.phases.length).toBeLessThan(unattended.phases.length)
+    expect(byHand.phases.map((phase) => phase.title)).not.toEqual(
+      unattended.phases.map((phase) => phase.title),
+    )
+    // Whichever plan it is, the first phase is the one running.
+    expect(byHand.phases[0]?.state).toBe('>')
+    expect(unattended.phases[0]?.state).toBe('>')
+  })
+
+  it('never shows a phase of the tutorial project itself', () => {
+    const game = createGame(tree, startId)
+    walk(game, ...AUTONOMOUS_WALK)
+    const titles = replay(tree, game.path()).phases.map((phase) => phase.title)
+
+    expect(titles).not.toContain('Decision-tree engine')
+    expect(replay(tree, game.path()).planSlug).not.toBe('workflow-tutorial-game')
   })
 
   it('undoes a step by recomputing, not by inverting it', () => {
@@ -127,12 +220,10 @@ describe('replay', () => {
     walk(game, ...AUTONOMOUS_WALK)
     const state = replay(tree, game.path())
 
-    expect(state.phases.map((phase) => phase.state)).toEqual(['x', 'x', 'x'])
-    state.phases.forEach((_phase, index) => {
-      const commits = state.commits.filter(
-        (message) => message.startsWith(`wf(phase ${index + 1}):`) && !message.includes('FAILED'),
-      )
-      expect(commits.length).toBeGreaterThanOrEqual(1)
+    expect(state.phases.map((phase) => phase.state)).toEqual(state.phases.map(() => 'x'))
+    state.phases.forEach((phase, index) => {
+      // The commit names the phase of this plan, not a title written by hand.
+      expect(state.commits).toContain(`wf(phase ${index + 1}): ${phase.title}`)
     })
   })
 
@@ -152,8 +243,10 @@ describe('replay', () => {
     )
     const state = replay(tree, game.path())
 
-    expect(state.phases.map((phase) => phase.state)).toEqual(['x', 'x', 'x'])
-    expect(state.commits.filter((message) => message.startsWith('wf(phase'))).toHaveLength(3)
+    expect(state.phases.every((phase) => phase.state === 'x')).toBe(true)
+    expect(state.commits.filter((message) => message.startsWith('wf(phase'))).toHaveLength(
+      state.phases.length,
+    )
   })
 
   it('closes phase 1 too on the direct road where every phase is [x]', () => {
@@ -170,18 +263,35 @@ describe('replay', () => {
     )
     const state = replay(tree, game.path())
 
-    expect(state.phases.map((phase) => phase.state)).toEqual(['x', 'x', 'x'])
+    expect(state.phases.every((phase) => phase.state === 'x')).toBe(true)
     expect(state.commits.some((message) => message.startsWith('wf(phase 1):'))).toBe(true)
   })
 
-  it('does not grow a duplicate commit when the walk loops', () => {
+  it('walks one phase per pass through the launcher, and never repeats a commit', () => {
     const game = createGame(tree, startId)
     walk(game, 'entry-notes', 'entry-focus', 'scope-workflow', 'write-workflow', 'entry-mode')
     walk(game, 'run-workflow', 'execute-phase-agent', 'run-workflow')
-    const once = replay(tree, game.path()).commits
+    expect(replay(tree, game.path()).phases.map((phase) => phase.state).slice(0, 3)).toEqual([
+      'x',
+      '>',
+      ' ',
+    ])
 
     walk(game, 'execute-phase-agent', 'run-workflow')
-    expect(replay(tree, game.path()).commits).toEqual(once)
+    const twice = replay(tree, game.path())
+    expect(twice.phases.map((phase) => phase.state).slice(0, 3)).toEqual(['x', 'x', '>'])
+    expect(new Set(twice.commits).size, 'a commit landed twice').toBe(twice.commits.length)
+  })
+
+  it('stops advancing at the last phase instead of closing the plan behind the card', () => {
+    const game = createGame(tree, startId)
+    walk(game, 'entry-notes', 'entry-focus', 'scope-workflow', 'write-workflow', 'entry-mode')
+    walk(game, 'execute-phase')
+    // The interactive plan is three phases; the loop is walked five times.
+    for (let pass = 0; pass < 5; pass += 1) walk(game, 'execute-phase')
+
+    const state = replay(tree, game.path())
+    expect(state.phases.map((phase) => phase.state)).toEqual(['x', 'x', '>'])
   })
 
   it('walks a phase through `[!]` before the repair closes it `[x]`', () => {
@@ -278,24 +388,30 @@ describe('the panel beside the game', () => {
       startId,
       mount,
       storage: null,
-      onNavigate: (game, lang) => panel.update(replay(tree, game.path()), lang),
+      onNavigate: (_game, lang, state) => panel.update(state, lang),
     })
     router.start()
 
     expect(host.querySelector('.panel__empty')).not.toBeNull()
 
-    // Down to the plan: long work, no notes, focus first, then the plan itself.
+    // Down to the plan: long work, no notes, focus first, the plan, and the
+    // mode answer that decides which plan gets written.
     const walkThroughCards = (...indexes: number[]) => {
       for (const index of indexes) {
         mount.querySelectorAll<HTMLButtonElement>('.card')[index]?.click()
       }
     }
-    walkThroughCards(1, 1, 0, 0, 0)
+    walkThroughCards(1, 1, 0, 0, 0, 0)
 
     expect(host.querySelector('.panel__file')?.textContent).toBe(
-      '.phased/active/workflow-tutorial-game/plan.md',
+      '.phased/active/sales-storefront/plan.md',
     )
+    expect(host.querySelector('.panel__branch-name')?.textContent).toBe('wf/sales-storefront')
+    expect(host.querySelector('.panel__branch-parent')?.textContent).toContain('main')
     expect(host.querySelectorAll('.panel__phase')).toHaveLength(3)
+
+    // The card the player is looking at names the phase the mirror shows.
+    expect(mount.querySelector('.card__example')?.textContent).toContain('Catalogue page')
 
     router.stop()
     panel.stop()

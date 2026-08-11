@@ -21,6 +21,9 @@ const TEXT = {
     it: 'Ancora niente su disco: fin qui è tutta conversazione.',
     en: 'Nothing on disk yet: so far it is all conversation.',
   },
+  branch: { it: 'Branch', en: 'Branch' },
+  branchedOff: { it: 'staccato da', en: 'branched off' },
+  delivered: { it: 'consegnato: un commit su', en: 'delivered: one commit onto' },
   phases: { it: 'Fasi', en: 'Phases' },
   commits: { it: 'Commit', en: 'Commits' },
   show: { it: 'Mostra il workflow', en: 'Show the workflow' },
@@ -35,6 +38,34 @@ function renderFileCard(slug: string): HTMLElement {
   const file = el('p', 'panel__file')
   file.append(el('code', undefined, `.phased/active/${slug}/plan.md`))
   return file
+}
+
+/**
+ * The branch, above everything else it holds. The parent is shown from the
+ * first moment, not only at the close: the whole shape of a workflow — a
+ * per-phase history here, a single commit over there — hangs off that word.
+ */
+function renderBranch(state: PanelState, lang: Lang): HTMLElement {
+  const branch = state.branch!
+  const section = el('section', 'panel__section panel__branch')
+  section.append(el('h3', 'panel__heading', TEXT.branch[lang]))
+
+  const line = el('p', 'panel__branch-name')
+  line.append(el('code', undefined, branch.name))
+  section.append(line)
+
+  const from = el('p', 'panel__branch-parent')
+  from.append(document.createTextNode(`${TEXT.branchedOff[lang]} `))
+  from.append(el('code', undefined, branch.parent))
+  section.append(from)
+
+  if (state.delivered) {
+    const onto = el('p', 'panel__branch-delivered')
+    onto.append(document.createTextNode(`${TEXT.delivered[lang]} `))
+    onto.append(el('code', undefined, branch.parent))
+    section.append(onto)
+  }
+  return section
 }
 
 function renderPhases(state: PanelState, lang: Lang): HTMLElement {
@@ -85,16 +116,17 @@ function renderCommits(state: PanelState, lang: Lang): HTMLElement {
 /** The panel's contents for a given state; detached, like every render function here. */
 export function renderPanelBody(state: PanelState, lang: Lang): HTMLElement {
   const body = el('div', 'panel__body')
-  if (!state.planSlug && state.phases.length === 0 && state.commits.length === 0) {
+  if (!state.planSlug && !state.branch && state.phases.length === 0 && state.commits.length === 0) {
     body.append(el('p', 'panel__empty', TEXT.empty[lang]))
     return body
   }
 
+  if (state.branch) body.append(renderBranch(state, lang))
   if (state.planSlug) body.append(renderFileCard(state.planSlug))
   if (state.phases.length > 0) body.append(renderPhases(state, lang))
   if (state.commits.length > 0) body.append(renderCommits(state, lang))
-  // The effects tell one fixed three-phase story by index (a deliberate Phase 7
-  // decision): say so, or a looping walk reads as a broken mirror.
+  // The effects tell the typical story of the plan the mode question created,
+  // not a log of this walk: say so, or a looping walk reads as a broken mirror.
   body.append(el('p', 'panel__note', TEXT.note[lang]))
   return body
 }

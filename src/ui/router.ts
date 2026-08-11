@@ -1,9 +1,18 @@
 import { explainerFor } from '../content/explainers'
 import { createGame } from '../engine/engine'
 import type { Game, Lang, NodeId, PathStep, Tree } from '../engine/types'
+import { replay, type PanelState } from '../panel/state'
 import { safeStorage, type PreferenceStorage } from './dom'
 import { EXPLAINER_ACTION, SCENE_ACTION, renderExplainerPage } from './explainer'
-import { ACTION_ATTR, CHOICE_ATTR, LANG_ATTR, renderControls, renderHeader, renderScene } from './scene'
+import {
+  ACTION_ATTR,
+  CHOICE_ATTR,
+  LANG_ATTR,
+  pageTitle,
+  renderControls,
+  renderHeader,
+  renderScene,
+} from './scene'
 
 /**
  * Hash routing over the engine. The URL names a node, which of its two views
@@ -25,7 +34,8 @@ import { ACTION_ATTR, CHOICE_ATTR, LANG_ATTR, renderControls, renderHeader, rend
  */
 
 const LANG_KEY = 'lang'
-const DEFAULT_LANG: Lang = 'it'
+/** English by default; the stored preference, once set, always wins over it. */
+const DEFAULT_LANG: Lang = 'en'
 
 export type View = 'node' | 'explainer'
 
@@ -117,10 +127,11 @@ export interface RouterOptions {
   storage?: PreferenceStorage | null
   /**
    * Called after every render — a navigation, a back step, a language switch.
-   * The mirror panel subscribes here: it recomputes itself from `game.path()`
-   * rather than being told what changed.
+   * The mirror panel subscribes here. The state is handed over rather than left
+   * to the caller to recompute: the scenes need it too, because their examples
+   * name the phases of the plan the mirror is holding.
    */
-  onNavigate?: (game: Game, lang: Lang) => void
+  onNavigate?: (game: Game, lang: Lang, panel: PanelState) => void
 }
 
 function readLang(storage: RouterOptions['storage']): Lang {
@@ -140,14 +151,19 @@ export function createRouter(options: RouterOptions): Router {
     const node = game.current()
     const explainer = explainerFor(node.id)
     document.documentElement.lang = lang
+    // The tab carries the same name as the header, and switches with it.
+    document.title = pageTitle(lang)
+    // The mirror is computed here, not in the panel: the scene reads the same
+    // state, so both surfaces are guaranteed to speak about one plan.
+    const panel = replay(tree, game.path())
     // An explainer view without content falls back to the scene rather than to
     // an empty page; `navigate` has already written the matching hash.
     const main =
       view === 'explainer' && explainer
         ? renderExplainerPage(node, explainer, lang)
-        : renderScene(node, lang, explainer)
+        : renderScene(node, lang, explainer, panel.phases)
     mount.replaceChildren(renderHeader(lang), main, renderControls(lang, game.path().length > 0))
-    options.onNavigate?.(game, lang)
+    options.onNavigate?.(game, lang, panel)
   }
 
   /** Replays `steps` from the start; true when they land exactly on `id`. */

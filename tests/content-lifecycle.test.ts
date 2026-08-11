@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { startId, tree } from '../src/content'
+import { AUTONOMOUS_PLAN, INTERACTIVE_PLAN } from '../src/content/entry'
 import { lifecycleNodes } from '../src/content/lifecycle'
 import { validateTree } from '../src/engine/validate'
 import { createGame } from '../src/engine/engine'
+import type { Lang } from '../src/engine/types'
+
+const LANGS: Lang[] = ['it', 'en']
 
 /** The plugin's twelve skills — the game must route to every one of them. */
 const PLUGIN_SKILLS = [
@@ -189,4 +193,60 @@ describe('lifecycle content conventions', () => {
     }
   })
 
+  it('gives every fork a bilingual example, and a passage none', () => {
+    for (const node of lifecycleNodes) {
+      if (node.kind !== 'question') continue
+      for (const choice of node.choices) {
+        if (node.choices.length === 1) {
+          expect(choice.example, `${node.id} is a passage, not a fork`).toBeUndefined()
+          continue
+        }
+        expect(choice.example?.it.length, `${node.id} example it`).toBeGreaterThan(0)
+        expect(choice.example?.en.length, `${node.id} example en`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  /**
+   * Both invariants have the same cause: these nodes are shared between the two
+   * roads, and the two roads carry two different plans. A phase named beyond the
+   * shorter plan, or a commit message spelled out by hand, would be right on one
+   * road and a lie on the other.
+   */
+  it('never names a phase past the shorter of the two plans', () => {
+    const shortest = Math.min(INTERACTIVE_PLAN.phases.length, AUTONOMOUS_PLAN.phases.length)
+    for (const node of lifecycleNodes) {
+      if (node.kind !== 'question') continue
+      for (const choice of node.choices) {
+        for (const lang of LANGS) {
+          for (const [, position] of (choice.example?.[lang] ?? '').matchAll(/\{phase(\d+)\}/g)) {
+            expect(Number(position), `${node.id}.${lang}`).toBeLessThanOrEqual(shortest)
+          }
+        }
+      }
+    }
+  })
+
+  it('closes a road that advances the plan when there is no phase to advance to', () => {
+    for (const node of lifecycleNodes) {
+      if (node.kind !== 'question') continue
+      for (const choice of node.choices) {
+        const advances = (choice.effects ?? []).some((effect) => effect.kind === 'phaseAdvance')
+        expect(choice.needs === 'nextPhase', `${node.id} advances without declaring it`).toBe(
+          advances,
+        )
+      }
+    }
+  })
+
+  it('commits by index, never by a title written by hand', () => {
+    for (const node of lifecycleNodes) {
+      if (node.kind !== 'question') continue
+      for (const choice of node.choices) {
+        for (const effect of choice.effects ?? []) {
+          expect(effect.kind, `${node.id} spells a commit message out`).not.toBe('commit')
+        }
+      }
+    }
+  })
 })

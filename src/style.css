@@ -1,19 +1,32 @@
 /*
  * Plain CSS, no framework. The palette lives in variables and is redefined
  * once for the dark scheme, so every rule below is written a single time.
+ *
+ * The three brand colours are the plugin logo's own, verbatim: navy #16324F,
+ * orange #E8630A, and the grey #4A6076 of its "CLAUDE CODE" line. They keep the
+ * logo's meaning too — ink is what is done, orange is what is being worked on.
+ * Orange is a fill and an outline, never small text: `--accent-text` is the
+ * darker (light theme) or lighter (dark theme) shade that survives at 0.9em.
  */
 
 :root {
   color-scheme: light dark;
 
-  --bg: #f4f1ea;
-  --surface: #fffdf8;
-  --ink: #1d1b16;
-  --ink-soft: #5c5648;
-  --line: #d8d1c0;
-  --accent: #8a5a2b;
-  --accent-ink: #fffdf8;
-  --shadow: rgba(29, 27, 22, 0.12);
+  --bg: #f1f4f8;
+  --surface: #ffffff;
+  --ink: #16324f;
+  --ink-soft: #4a6076;
+  --line: #d5dee7;
+  --accent: #e8630a;
+  --accent-text: #b04a06;
+  --accent-ink: #ffffff;
+  --danger: #c0392b;
+  --shadow: rgba(22, 50, 79, 0.12);
+  --logo-ink: #16324f;
+  /* The one colour outside the brand: the example on a fork, which is read as
+     "this is your case", not as part of the argument above it. */
+  --example: #2f7a4e;
+  --example-line: #a9cdb6;
 
   --radius: 10px;
   --gap: 1rem;
@@ -21,14 +34,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17161a;
-    --surface: #201f25;
-    --ink: #ece7dd;
-    --ink-soft: #a8a195;
-    --line: #37353e;
-    --accent: #d9a066;
-    --accent-ink: #17161a;
-    --shadow: rgba(0, 0, 0, 0.45);
+    --bg: #0e1c2a;
+    --surface: #16293c;
+    --ink: #e6edf4;
+    --ink-soft: #9ab0c4;
+    --line: #2b4056;
+    --accent: #f5822f;
+    --accent-text: #f79b57;
+    --accent-ink: #10202e;
+    --danger: #f2857c;
+    --shadow: rgba(0, 0, 0, 0.5);
+    --logo-ink: #e6edf4;
+    --example: #7fd0a0;
+    --example-line: #3d6b52;
   }
 }
 
@@ -77,10 +95,38 @@ body {
   padding-bottom: var(--gap);
 }
 
-.header__title {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+/* The logo lockup: mark, eyebrow, name — the proportions of the plugin's own. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.brand .logo {
+  height: 2.1rem;
+  width: auto;
+  flex: none;
+}
+
+.brand__words {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.brand__eyebrow {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
   color: var(--ink-soft);
+}
+
+.header__title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .langs {
@@ -99,10 +145,12 @@ body {
   cursor: pointer;
 }
 
+/* Ink, not orange: white on orange does not reach 4.5:1 at this size, and the
+   accent is worth more where it means something — the phase being worked on. */
 .lang--active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 
 .control:disabled {
@@ -119,7 +167,7 @@ body {
 
 .scene__skill {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--accent);
+  color: var(--accent-text);
   margin: 0 0 0.5rem;
 }
 
@@ -162,6 +210,46 @@ body {
   font-size: 0.9rem;
 }
 
+/* The concrete case, set apart from the reasoning above it: a rule and a colour
+   of its own, so the eye can go straight to "is this me?" and skip the rest. */
+.card__example {
+  color: var(--example);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  border-left: 2px solid var(--example-line);
+  padding-left: 0.65rem;
+  margin-top: auto;
+}
+
+/* A road the plan no longer allows: still readable, no longer a target. */
+.card--blocked {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
+}
+
+.card--blocked:hover,
+.card--blocked:focus-visible {
+  transform: none;
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.card__blocked {
+  margin-top: auto;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.card__example-tag {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+  margin-right: 0.4rem;
+}
+
 .controls {
   display: flex;
   gap: 0.5rem;
@@ -198,17 +286,24 @@ body {
 }
 
 .explainer__text code {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Inline code reaches cards, questions and titles through the same formatter. */
 .card__label code,
 .card__comment code,
+.card__example code,
 .scene__question code,
 .scene__title code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
-  color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Inside the example the phase titles come from the plan: they stay in the
+   example's own colour rather than pulling the eye back to the accent. */
+.card__example code {
+  color: inherit;
 }
 
 .explainer__example-title {
@@ -329,8 +424,26 @@ body {
 
 .panel__file code,
 .panel__commit code,
+.panel__branch code,
 .panel__glyph {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.panel__branch-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.panel__branch-parent,
+.panel__branch-delivered {
+  margin: 0.15rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+/* The single commit that reaches the parent: the payoff of the whole run. */
+.panel__branch-delivered {
+  color: var(--example);
 }
 
 .panel__phases,
@@ -349,8 +462,19 @@ body {
   align-items: baseline;
 }
 
+/* The logo's own reading of a checklist: what is done is filled ink, what is
+   being worked on is the accent. A red is spent only where it is a warning. */
 .panel__phase--done .panel__glyph {
+  color: var(--ink);
+}
+
+.panel__phase--running .panel__glyph {
   color: var(--accent);
+}
+
+.panel__phase--failed .panel__glyph,
+.panel__phase--blocked .panel__glyph {
+  color: var(--danger);
 }
 
 .panel__phase--running .panel__glyph,

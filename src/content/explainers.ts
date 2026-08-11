@@ -47,14 +47,18 @@ function svg(width: number, height: number, label: string, body: string): string
   )
 }
 
-/** A box, highlighted when it is the node the reader is standing on. */
+/**
+ * A box, highlighted when it is the node the reader is standing on — outlined
+ * in the accent rather than filled with it, the way the logo marks the row
+ * being worked on, and the way an 11px label stays legible.
+ */
 function box(x: number, y: number, label: string, current: boolean): string {
   const stroke = current ? 'var(--accent)' : 'var(--line)'
-  const fill = current ? 'var(--accent)' : 'var(--surface)'
-  const ink = current ? 'var(--accent-ink)' : 'var(--ink)'
+  const fill = 'var(--surface)'
+  const ink = current ? 'var(--accent-text)' : 'var(--ink)'
   return (
     `<rect x="${x}" y="${y}" width="${BOX_W}" height="${BOX_H}" rx="8"` +
-    ` fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` +
+    ` fill="${fill}" stroke="${stroke}" stroke-width="${current ? 2.5 : 1.5}"/>` +
     `<text x="${x + BOX_W / 2}" y="${y + BOX_H / 2}" fill="${ink}" font-size="${FONT}"` +
     ` font-family="ui-monospace, SFMono-Regular, Menlo, monospace"` +
     ` text-anchor="middle" dominant-baseline="middle">${esc(label)}</text>`
@@ -114,11 +118,11 @@ export const explainers: Record<NodeId, Explainer> = {
       en: 'It comes first because it is the only question that can send you home immediately. The plugin is not a better way of talking to Claude: it is a plan on disk, a dedicated branch and one commit per phase, and all of that costs a planning session before a single line is written. It pays off when the work does not fit in one session — because the chat dies and the plan does not.',
     },
     example: {
-      it: `> Devo rifare l'import CSV: parser nuovo, validazione, UI di anteprima.
-Tre pezzi che si passano dati e nessuno entra in una sessione sola.
+      it: `> Devo tirare su il back office del servizio di vendita: modello dati, CRUD, ruoli, giacenze.
+Quattro pezzi che si passano dati e nessuno entra in una sessione sola.
 Prossimo passo: /scope-workflow per chiudere le decisioni, poi /write-workflow.`,
-      en: `> I need to redo the CSV import: new parser, validation, preview UI.
-Three pieces that feed each other, and none fits in a single session.
+      en: `> I need to stand up the back office of the sales service: data model, CRUD, roles, stock.
+Four pieces that feed each other, and none fits in a single session.
 Next step: /scope-workflow to settle the decisions, then /write-workflow.`,
     },
   },
@@ -166,11 +170,11 @@ Phases 5 and 7 have no Done: criterion — reported, not invented.`,
     example: {
       it: `> /import-workflow docs/handoff-2026-05.md
 Documento di handoff: nessuna fase marcata, import fresh.
-Scritto .phased/active/csv-import/plan.md (5 fasi) e committato su wf/csv-import.
+Scritto .phased/active/sales-backoffice/plan.md (5 fasi), branch wf/sales-backoffice da develop.
 Buchi riportati: Fase 3 senza Pattern:, Fase 4 senza Done: misurabile.`,
       en: `> /import-workflow docs/handoff-2026-05.md
 Handoff document: no phase markers, fresh import.
-Wrote .phased/active/csv-import/plan.md (5 phases), committed on wf/csv-import.
+Wrote .phased/active/sales-backoffice/plan.md (5 phases), branch wf/sales-backoffice off develop.
 Gaps reported: Phase 3 has no Pattern:, Phase 4 has no measurable Done:.`,
     },
   },
@@ -182,14 +186,14 @@ Gaps reported: Phase 3 has no Pattern:, Phase 4 has no measurable Done:.`,
       en: '`/write-workflow` does not interview you: it settles decisions by **reading the conversation**. Hence the question. If it is all already in your head, a discussion is enough and becomes the material; if not, `/scope-workflow` exists precisely so the plan is not reached with open decisions — a plan with "decide later" phases is forbidden by `/write-workflow` own rules, not merely discouraged.',
     },
     example: {
-      it: `> /scope-workflow import CSV
-Domanda 1/n: i file arrivano da upload utente o da una cartella sorvegliata?
-> Upload.
-Domanda 2/n: un CSV malformato va rifiutato tutto, o riga per riga?`,
-      en: `> /scope-workflow CSV import
-Question 1/n: do the files arrive from a user upload or from a watched folder?
-> Upload.
-Question 2/n: is a malformed CSV rejected whole, or row by row?`,
+      it: `> /scope-workflow carrello
+Domanda 1/n: il carrello vive in sessione o su tabella?
+> Su tabella: deve sopravvivere al logout.
+Domanda 2/n: un articolo esaurito sparisce dal carrello, o resta segnalato?`,
+      en: `> /scope-workflow cart
+Question 1/n: does the cart live in the session or in a table?
+> In a table: it has to survive a logout.
+Question 2/n: does an out-of-stock item disappear from the cart, or stay flagged?`,
     },
   },
 
@@ -216,15 +220,15 @@ This conversation gives me no re-runnable criterion — back to /scope-workflow.
       en: 'One question at a time, until every decision the plan will need is settled. Two rules make it bearable: **a fact is looked up, never asked** — what exists, where it lives, who calls it, it finds itself with Grep and `git log` — and it builds nothing: no file, no branch, no plan. The deliverable is the conversation itself, which `/write-workflow` then reads.',
     },
     example: {
-      it: `> /scope-workflow anteprima import
-Ho letto io: il parser sta in app/import/parser.py, chiamato solo da views.py:88.
-Domanda: l'anteprima mostra le prime N righe o tutto il file?
-> Prime 50.
+      it: `> /scope-workflow scheda prodotto
+Ho letto io: il catalogo sta in app/shop/catalogue.py, chiamato solo da views.py:88.
+Domanda: la scheda mostra le varianti disponibili o solo il prezzo base?
+> Le varianti.
 Deciso. Nessun file scritto: le decisioni vivono qui, il piano le legge da questa chat.`,
-      en: `> /scope-workflow import preview
-Looked it up myself: the parser is app/import/parser.py, called only from views.py:88.
-Question: does the preview show the first N rows or the whole file?
-> First 50.
+      en: `> /scope-workflow product page
+Looked it up myself: the catalogue is app/shop/catalogue.py, called only from views.py:88.
+Question: does the page show the available variants or only the base price?
+> The variants.
 Settled. No file written: the decisions live here, and the plan reads them from this chat.`,
     },
   },
@@ -237,17 +241,19 @@ Settled. No file written: the decisions live here, and the plan reads them from 
     },
     example: {
       it: `> /write-workflow
-- [ ] **Phase 3**: Validazione riga per riga
-  - Done: \`pytest tests/test_import.py -q\` esce 0; \`flake8 app/import/\` zero errori
-  - Verify: deferred: needs Phase 5 — nell'anteprima le righe scartate si leggono
+- [ ] **Phase 3**: Auth and roles
+  - Done: \`pytest tests/test_roles.py -q\` esce 0; \`flake8 app/sales/\` zero errori
+  - Verify: deferred: needs Phase 5 — un magazziniere non vede i prezzi d'acquisto
 
-Piano: 6 fasi + review finale, committato su wf/csv-import (wf: plan for csv-import).`,
+Piano: 5 fasi + review finale. Branch wf/sales-backoffice staccato da develop,
+primo commit: wf: plan for sales-backoffice.`,
       en: `> /write-workflow
-- [ ] **Phase 3**: Row-by-row validation
-  - Done: \`pytest tests/test_import.py -q\` exits 0; \`flake8 app/import/\` zero errors
-  - Verify: deferred: needs Phase 5 — rejected rows are legible in the preview
+- [ ] **Phase 3**: Auth and roles
+  - Done: \`pytest tests/test_roles.py -q\` exits 0; \`flake8 app/sales/\` zero errors
+  - Verify: deferred: needs Phase 5 — a warehouse role cannot see purchase prices
 
-Plan: 6 phases + final review, committed on wf/csv-import (wf: plan for csv-import).`,
+Plan: 5 phases + final review. Branch wf/sales-backoffice cut off develop,
+first commit: wf: plan for sales-backoffice.`,
     },
   },
 
@@ -277,16 +283,18 @@ plus the execution config table (effort/model) the launcher reads by column.`,
       it: "Una chat per fase, ed è il cuore del modo interattivo, non un `/run-workflow` minore: **un solo gate di approvazione in testa** — piano e domande tutte insieme — poi esecuzione. Un dubbio vero si chiede qui e ora, perché c'è qualcuno che può rispondere; chiedere all'utente di *provare* qualcosa a metà fase invece non è una domanda, è il sintomo di una fase tagliata troppo stretta, e la cura è il dimensionamento. L'esecuzione resta su un modello forte (`opus` è il pavimento, mai `sonnet` su UI o lavoro dichiarativo). Alla fine: una fase, un commit, un albero pulito per la successiva.",
       en: 'One chat per phase, and this is the heart of interactive mode, not a lesser `/run-workflow`: **one approval gate up front** — plan and every question batched — then execution. A genuine doubt is asked live, because there is somebody who can answer; asking the user to *try* something mid-phase is not a question but the symptom of a phase cut too small, and the cure is sizing. Execution stays on a strong model (`opus` is the floor, never `sonnet` on UI or declarative work). At the end: one phase, one commit, a clean tree for the next.',
     },
+    // The interactive road's own example job — the storefront the mirror shows
+    // on this side of the fork — rather than the back office of the others.
     example: {
       it: `> /execute-phase
-Phase 3: Validazione riga per riga — Run: opus / medium
-Tocco: app/import/validate.py (nuovo), app/import/parser.py, tests/test_import.py
-Pattern: app/export/validate.py:validate_rows
+Phase 3: Order confirmation — Run: opus / medium
+Tocco: app/shop/confirm.py (nuovo), app/shop/cart.py, tests/test_checkout.py
+Pattern: app/shop/catalogue.py (stessa impaginazione, stessi componenti)
 Procedo? Al tuo ok implemento la fase e la chiudo con un commit.`,
       en: `> /execute-phase
-Phase 3: Row-by-row validation — Run: opus / medium
-Touching: app/import/validate.py (new), app/import/parser.py, tests/test_import.py
-Pattern: app/export/validate.py:validate_rows
+Phase 3: Order confirmation — Run: opus / medium
+Touching: app/shop/confirm.py (new), app/shop/cart.py, tests/test_checkout.py
+Pattern: app/shop/catalogue.py (same layout, same components)
 Shall I go ahead? On your ok I implement the phase and close it with one commit.`,
     },
   },
@@ -299,14 +307,14 @@ Shall I go ahead? On your ok I implement the phase and close it with one commit.
     },
     example: {
       it: `> /execute-phase
-Phase 5 [ui]: schermata di anteprima.
-Mockup pronto: mockups/phase-5.html (aperto nel browser).
-> La colonna errori troppo stretta, e vorrei le righe scartate in rosso tenue.
+Phase 1 [ui]: Catalogue page.
+Mockup pronto: mockups/phase-1.html (aperto nel browser).
+> Le card dei prodotti sono troppo strette, e i filtri li vorrei in alto, non a lato.
 Rifatto. Approvi? All'ok il mockup diventa il contratto e ui-judge ci confronta gli screenshot.`,
       en: `> /execute-phase
-Phase 5 [ui]: preview screen.
-Mockup ready: mockups/phase-5.html (opened in the browser).
-> The error column is too narrow, and I want rejected rows in a soft red.
+Phase 1 [ui]: Catalogue page.
+Mockup ready: mockups/phase-1.html (opened in the browser).
+> The product cards are too narrow, and I want the filters on top, not on the side.
 Redone. Do you approve? On your ok the mockup becomes the contract and ui-judge compares the screenshots against it.`,
     },
   },
@@ -319,15 +327,15 @@ Redone. Do you approve? On your ok the mockup becomes the contract and ui-judge 
     },
     example: {
       it: `> /run-workflow
-Pre-flight: 6 fasi rimaste, tutte autonomous-ready.
+Pre-flight: 5 fasi rimaste, tutte autonomous-ready.
 EVENT: phase 3 start (opus / medium)
 EVENT: phase 3 done — commit a1b2c3d
-[wf:csv-import] phase 3 done — Validazione riga per riga. Commit a1b2c3d. Verify: 0 now, 1 deferred.`,
+[wf:sales-backoffice] phase 3 done — Auth and roles. Commit a1b2c3d. Verify: 0 now, 1 deferred.`,
       en: `> /run-workflow
-Pre-flight: 6 phases remaining, all autonomous-ready.
+Pre-flight: 5 phases remaining, all autonomous-ready.
 EVENT: phase 3 start (opus / medium)
 EVENT: phase 3 done — commit a1b2c3d
-[wf:csv-import] phase 3 done — Row-by-row validation. Commit a1b2c3d. Verify: 0 now, 1 deferred.`,
+[wf:sales-backoffice] phase 3 done — Auth and roles. Commit a1b2c3d. Verify: 0 now, 1 deferred.`,
     },
   },
 
@@ -338,16 +346,18 @@ EVENT: phase 3 done — commit a1b2c3d
       en: 'The full loop of a phase with nobody to ask. **Clean tree at the start**: every earlier phase committed its own work, so a dirty tree means something went wrong, and the phase stops rather than commit someone else\'s changes. **Baseline before any edit**: if tests or lint are already red the failure is not its own — it attributes the red against the `> Files:` of the `[x]` phases and reopens the culprit `[x] → [!]`; if nobody owns it, it marks its own phase `[~]` and exits. **Convergence loop**: tests + lint scoped to the touched files, at most 3 fix attempts, each one finding the root cause instead of patching the path that screams, and an attempt that leaves the signal worse is reverted rather than stacked. **The `Done:` gate**: the criterion is re-read literally, item by item — "tests pass" is not enough if `Done:` says more. An **independent verification** (`phase-verifier`, fresh context) runs only where it earns its keep: a `sonnet`-marked phase or a new pattern. Then **one commit**, code and plan status together — and a failing phase commits too, leaving the broken code in place because the repair has to see it.',
     },
     example: {
-      it: `Baseline: pytest 41 passed, flake8 zero errori. Verde, procedo.
-Tentativo 1: KeyError su riga vuota -> causa in parser.split(), non nel validatore. Corretto.
-pytest 44 passed | flake8 0
-Done gate: "pytest tests/test_import.py -q esce 0" OK; "flake8 app/import/" OK.
-[wf(phase 3)] commit a1b2c3d — Validazione riga per riga`,
-      en: `Baseline: pytest 41 passed, flake8 zero errors. Green, proceeding.
-Attempt 1: KeyError on an empty row -> root cause in parser.split(), not in the validator. Fixed.
-pytest 44 passed | flake8 0
-Done gate: "pytest tests/test_import.py -q exits 0" OK; "flake8 app/import/" OK.
-[wf(phase 3)] commit a1b2c3d — Row-by-row validation`,
+      it: `Baseline: pytest 62 passed, flake8 zero errori. Verde, procedo.
+Tentativo 1: IntegrityError sul ruolo duplicato -> causa nella migrazione della fase 1,
+non nel controllo dei permessi. Corretto li'.
+pytest 67 passed | flake8 0
+Done gate: "pytest tests/test_roles.py -q esce 0" OK; "flake8 app/sales/" OK.
+[wf(phase 3)] commit a1b2c3d — Auth and roles`,
+      en: `Baseline: pytest 62 passed, flake8 zero errors. Green, proceeding.
+Attempt 1: IntegrityError on a duplicate role -> root cause in phase 1's migration,
+not in the permission check. Fixed there.
+pytest 67 passed | flake8 0
+Done gate: "pytest tests/test_roles.py -q exits 0" OK; "flake8 app/sales/" OK.
+[wf(phase 3)] commit a1b2c3d — Auth and roles`,
     },
   },
 
@@ -359,16 +369,16 @@ Done gate: "pytest tests/test_import.py -q exits 0" OK; "flake8 app/import/" OK.
     },
     example: {
       it: `> /repair-phase
-Phase 4 [!] — Issue: test_preview fallisce con TemplateNotFound.
-Attempted: 1) path assoluto -> stesso errore  2) cache svuotata -> stesso errore
-Vietato ripeterli. Causa vera: il loader e' registrato nella fase 2, che ha rinominato
-la cartella dei template senza aggiornare la sua Files:. Corretto li'.
+Phase 4 [!] — Issue: test_orders fallisce con IntegrityError sullo stato "shipped".
+Attempted: 1) vincolo allentato -> stesso errore  2) fixture riscritta -> stesso errore
+Vietato ripeterli. Causa vera: quello stato e' definito nella fase 1, che ha rinominato
+la colonna senza aggiornare la sua Files:. Corretto li'.
 Phase 4 -> [x], nota > Repaired: aggiunta.`,
       en: `> /repair-phase
-Phase 4 [!] — Issue: test_preview fails with TemplateNotFound.
-Attempted: 1) absolute path -> same error  2) cleared cache -> same error
-Both off limits. Real cause: the loader is registered in Phase 2, which renamed the
-template folder without updating its Files:. Fixed there.
+Phase 4 [!] — Issue: test_orders fails with an IntegrityError on the "shipped" state.
+Attempted: 1) loosened the constraint -> same error  2) rewrote the fixture -> same error
+Both off limits. Real cause: that state is defined in Phase 1, which renamed the column
+without updating its Files:. Fixed there.
 Phase 4 -> [x], > Repaired: note added.`,
     },
   },
@@ -381,12 +391,12 @@ Phase 4 -> [x], > Repaired: note added.`,
     },
     example: {
       it: `> /repair-phase
-Phase 4 porta gia' > Repair attempted: 2026-05-12T09:41Z — il loader legge una cartella
-che non esiste piu'; la causa e' probabilmente nella fase 2, fuori dal mio raggio.
+Phase 4 porta gia' > Repair attempted: 2026-05-12T09:41Z — lo stato dell'ordine legge una
+colonna che non esiste piu'; la causa e' probabilmente nella fase 1, fuori dal mio raggio.
 Una riparazione automatica per fase: qui serve una revisione umana. Esco senza toccare nulla.`,
       en: `> /repair-phase
-Phase 4 already carries > Repair attempted: 2026-05-12T09:41Z — the loader reads a folder
-that no longer exists; the cause is probably in Phase 2, outside my reach.
+Phase 4 already carries > Repair attempted: 2026-05-12T09:41Z — the order state reads a
+column that no longer exists; the cause is probably in Phase 1, outside my reach.
 One automatic repair per phase: this needs human review. Exiting without touching anything.`,
     },
   },
@@ -398,13 +408,13 @@ One automatic repair per phase: this needs human review. Exiting without touchin
       en: 'While the run owns the working tree, the chat that launched it acts as the **site inspector**: it reads logs and diffs without touching anything. When continuing looks like wasted tokens it sends the foreman `stop-work?` — **the one message in the protocol that is a question**, not a report. The foreman does not judge alone: it puts the question to its human and replies `stop-work: granted` or `stop-work: denied — continue`. No reply pauses nothing: the run\'s own stop conditions govern (all `[x]`, a `[!]` already repaired once, a `[~]`, no progress). Once granted, the run dies at once and a phase may be left `[>]` mid-flight — which is why the `> WIP:` checkpoints exist. The restart is human: correct the plan, launch `/run-workflow` again.',
     },
     example: {
-      it: `[wf:csv-import] stop-work? — la fase 5 riscrive per la terza volta lo stesso file
-senza far passare i test; continuare sembra spreco.
+      it: `[wf:sales-backoffice] stop-work? — la fase 5 riscrive per la terza volta la query
+delle giacenze senza far passare i test; continuare sembra spreco.
 > (capocantiere all'umano) Fermo lavori / Continua?
 > Fermo lavori.
 stop-work: granted — run terminato. Phase 5 resta [>] con nota > WIP:.`,
-      en: `[wf:csv-import] stop-work? — phase 5 has rewritten the same file three times without
-making the tests pass; continuing looks like waste.
+      en: `[wf:sales-backoffice] stop-work? — phase 5 has rewritten the stock query three times
+without making the tests pass; continuing looks like waste.
 > (foreman to its human) Stop work / Carry on?
 > Stop work.
 stop-work: granted — run terminated. Phase 5 stays [>] with a > WIP: note.`,
@@ -419,12 +429,12 @@ stop-work: granted — run terminated. Phase 5 stays [>] with a > WIP: note.`,
     },
     example: {
       it: `> /resume-workflow
-wf/csv-import — base 4f1a90c — 4/7 fasi [x], Phase 5 [>] da 3h con nota > WIP:.
-Albero pulito. La sessione che teneva la fase 5 non e' piu' viva.
+wf/sales-backoffice (parent develop) — base 4f1a90c — 4/5 fasi [x], Phase 5 [>] da 3h
+con nota > WIP:. Albero pulito. La sessione che teneva la fase 5 non e' piu' viva.
 Prossimo passo: /execute-phase (Run: opus / medium) per riprendere dal commit parziale.`,
       en: `> /resume-workflow
-wf/csv-import — base 4f1a90c — 4/7 phases [x], Phase 5 [>] for 3h with a > WIP: note.
-Tree clean. The session holding phase 5 is no longer alive.
+wf/sales-backoffice (parent develop) — base 4f1a90c — 4/5 phases [x], Phase 5 [>] for 3h
+with a > WIP: note. Tree clean. The session holding phase 5 is no longer alive.
 Next step: /execute-phase (Run: opus / medium) to resume from the partial commit.`,
     },
   },
@@ -437,15 +447,15 @@ Next step: /execute-phase (Run: opus / medium) to resume from the partial commit
     },
     example: {
       it: `> /finalize-workflow
-7/7 fasi [x] — base 4f1a90c (branch dedicato).
-QA da fare (verify.md): 1) l'anteprima mostra le righe scartate in rosso 2) ...
-Review del diff intero: 1 finding di giudizio (parser e validatore duplicano la normalizzazione).
-Consegna: PR consigliata — squash sul parent, .phased/ rimosso.`,
+5/5 fasi [x] — base 4f1a90c (branch dedicato, parent develop).
+QA da fare (verify.md): 1) un ordine annullato torna disponibile a magazzino 2) ...
+Review del diff intero: 1 finding di giudizio (report e movimenti duplicano il calcolo delle giacenze).
+Consegna: PR consigliata — squash su develop, .phased/ rimosso.`,
       en: `> /finalize-workflow
-7/7 phases [x] — base 4f1a90c (dedicated branch).
-QA to run (verify.md): 1) the preview shows rejected rows in red 2) ...
-Whole-diff review: 1 judgment finding (parser and validator duplicate the normalisation).
-Hand-off: pull request recommended — squash onto the parent, .phased/ removed.`,
+5/5 phases [x] — base 4f1a90c (dedicated branch, parent develop).
+QA to run (verify.md): 1) a cancelled order returns its items to stock 2) ...
+Whole-diff review: 1 judgment finding (report and movements duplicate the stock calculation).
+Hand-off: pull request recommended — squash onto develop, .phased/ removed.`,
     },
   },
 
@@ -456,15 +466,15 @@ Hand-off: pull request recommended — squash onto the parent, .phased/ removed.
       en: 'The **read-only** half of `/finalize-workflow`, in a clean context: no Edit, no Write, no commit, no history operation. It re-checks every `[x]` phase\'s `Done:` literally and says which criteria it could not re-run and why, then reviews `BASE..HEAD` hunting **cross-phase** problems specifically — one phase breaking another\'s assumption, helpers duplicated by sessions unaware of each other, naming drift between phases. Its final message *is* the deliverable, split into `MECHANICAL` and `JUDGMENT`; every decision — base, squash, commit wording — stays with the chat that launched it.',
     },
     example: {
-      it: `STATE: wf/csv-import | base 4f1a90c | tree clean | phases 7/7 done
-DONE-CHECK: phase 3 met (pytest 44 passed); phase 5 not re-runnable (richiede un browser)
+      it: `STATE: wf/sales-backoffice | base 4f1a90c | tree clean | phases 5/5 done
+DONE-CHECK: phase 3 met (pytest 67 passed); phase 5 not re-runnable (richiede dati veri)
 FINDINGS:
-  MECHANICAL: app/import/validate.py:31 — normalize() duplica parser.normalize()
+  MECHANICAL: app/sales/report.py:31 — stock_on_hand() duplica movements.balance()
   JUDGMENT: nessuno`,
-      en: `STATE: wf/csv-import | base 4f1a90c | tree clean | phases 7/7 done
-DONE-CHECK: phase 3 met (pytest 44 passed); phase 5 not re-runnable (needs a browser)
+      en: `STATE: wf/sales-backoffice | base 4f1a90c | tree clean | phases 5/5 done
+DONE-CHECK: phase 3 met (pytest 67 passed); phase 5 not re-runnable (needs real data)
 FINDINGS:
-  MECHANICAL: app/import/validate.py:31 — normalize() duplicates parser.normalize()
+  MECHANICAL: app/sales/report.py:31 — stock_on_hand() duplicates movements.balance()
   JUDGMENT: none`,
     },
   },
@@ -477,14 +487,14 @@ FINDINGS:
     },
     example: {
       it: `> /issue 214
-#214 "Import CSV: righe con virgolette non chiuse fanno crashare"
-File coinvolti: app/import/parser.py (split ingenuo), tests/test_import.py.
-Complessita': media — serve un vero lettore CSV, non uno split.
+#214 "Il carrello perde le quantita' quando cambi pagina"
+File coinvolti: app/shop/cart.py (stato tenuto in sessione), tests/test_cart.py.
+Complessita': media — il carrello va persistito, non tenuto in sessione.
 Prossimo passo: lancia /write-workflow per creare il piano di lavoro.`,
       en: `> /issue 214
-#214 "CSV import: rows with unclosed quotes crash it"
-Files involved: app/import/parser.py (naive split), tests/test_import.py.
-Complexity: medium — it needs a real CSV reader, not a split.
+#214 "The cart loses quantities when you change page"
+Files involved: app/shop/cart.py (state kept in the session), tests/test_cart.py.
+Complexity: medium — the cart has to be persisted, not kept in the session.
 Next step: run /write-workflow to create the work plan.`,
     },
   },
@@ -497,14 +507,14 @@ Next step: run /write-workflow to create the work plan.`,
     },
     example: {
       it: `> /pull-request 214
-Base: develop (dal Parent: del piano). Confermi?
+Base: develop (dal Parent: del piano, lo stesso da cui era staccato wf/). Confermi?
 > Si'.
-Review: 1 finding da tagliare (flag "strict_mode" mai usato fuori dai test).
+Review: 1 finding da tagliare (flag "legacy_cart" mai usato fuori dai test).
 Tolto e ricontrollato. PR #218 aperta: 1 commit, .phased/ assente.`,
       en: `> /pull-request 214
-Base: develop (from the plan's Parent:). Confirm?
+Base: develop (from the plan's Parent:, the branch wf/ was cut from). Confirm?
 > Yes.
-Review: 1 finding to cut (a "strict_mode" flag never used outside the tests).
+Review: 1 finding to cut (a "legacy_cart" flag never used outside the tests).
 Removed and re-checked. PR #218 opened: 1 commit, no .phased/.`,
     },
   },
@@ -516,12 +526,12 @@ Removed and re-checked. PR #218 opened: 1 commit, no .phased/.`,
       en: 'End of the road. The `wf/…` branch keeps the whole per-phase history — one commit per phase, failed ones included — while the parent receives **a single commit**, without `.phased/`: the plan, the notes and the logs stay where they were written, and the parent history does not fill with process noise. The plan is archived into `.phased/done/<slug>/`, and the durable lessons were extracted beforehand: that is the only step by which they survive.',
     },
     example: {
-      it: `Consolidato: 1 commit su develop ("CSV import: real parser, row validation, preview").
-.phased/ non incluso. Piano archiviato in .phased/done/csv-import/ sul branch wf/.
-Lezione durevole estratta: il parser CSV fatto a mano e' un anti-pattern in questo repo.`,
-      en: `Consolidated: 1 commit on develop ("CSV import: real parser, row validation, preview").
-.phased/ not included. Plan archived in .phased/done/csv-import/ on the wf/ branch.
-Durable lesson extracted: a hand-rolled CSV parser is an anti-pattern in this repo.`,
+      it: `Consolidato: 1 commit su develop, il parent ("Sales back office: data model, CRUD, roles, stock").
+.phased/ non incluso. Piano archiviato in .phased/done/sales-backoffice/ sul branch wf/.
+Lezione durevole estratta: le griglie CRUD scritte a mano sono un anti-pattern in questo repo.`,
+      en: `Consolidated: 1 commit on develop, the parent ("Sales back office: data model, CRUD, roles, stock").
+.phased/ not included. Plan archived in .phased/done/sales-backoffice/ on the wf/ branch.
+Durable lesson extracted: hand-written CRUD grids are an anti-pattern in this repo.`,
     },
   },
 }

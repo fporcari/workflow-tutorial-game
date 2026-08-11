@@ -115,10 +115,10 @@ describe('explainer rendering', () => {
   })
 
   it('links a question to its explainer and shows a leaf its own inline', () => {
-    const question = renderScene(tree[startId]!, 'it', explainerFor(startId))
+    const question = renderScene(tree[startId]!, 'it', explainerFor(startId), [])
     expect(question.querySelector('[data-action="explainer"]')).not.toBeNull()
 
-    const leaf = renderScene(tree['free-claude']!, 'it', explainerFor('free-claude'))
+    const leaf = renderScene(tree['free-claude']!, 'it', explainerFor('free-claude'), [])
     expect(leaf.querySelector('.explainer__example')).not.toBeNull()
   })
 })
