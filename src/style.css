@@ -1,0 +1,368 @@
+/*
+ * Plain CSS, no framework. The palette lives in variables and is redefined
+ * once for the dark scheme, so every rule below is written a single time.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #f4f1ea;
+  --surface: #fffdf8;
+  --ink: #1d1b16;
+  --ink-soft: #5c5648;
+  --line: #d8d1c0;
+  --accent: #8a5a2b;
+  --accent-ink: #fffdf8;
+  --shadow: rgba(29, 27, 22, 0.12);
+
+  --radius: 10px;
+  --gap: 1rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17161a;
+    --surface: #201f25;
+    --ink: #ece7dd;
+    --ink-soft: #a8a195;
+    --line: #37353e;
+    --accent: #d9a066;
+    --accent-ink: #17161a;
+    --shadow: rgba(0, 0, 0, 0.45);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+#app {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: calc(var(--gap) * 1.5);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: calc(var(--gap) * 1.5);
+}
+
+/* Above 800px the mirror is a column of its own, beside the game. */
+@media (min-width: 800px) {
+  #app {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+  }
+}
+
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 1.5);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--gap);
+}
+
+.header__title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.langs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.lang,
+.control {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+
+.lang--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.control:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.scene__question,
+.scene__title {
+  margin: 0 0 var(--gap);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.scene__skill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--accent);
+  margin: 0 0 0.5rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gap);
+}
+
+/* A card is a button: the whole surface is the target, the comment is the tell. */
+.card {
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--gap);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 1px 2px var(--shadow);
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 6px 16px var(--shadow);
+}
+
+.card__label {
+  font-weight: 600;
+}
+
+.card__comment {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* The explainer: diagram, explanation, mock transcript. */
+.explainer__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* Narrow screens scroll the diagram rather than shrinking its labels away. */
+.explainer__diagram {
+  margin: 0;
+  overflow-x: auto;
+}
+
+.explainer__diagram svg {
+  display: block;
+  min-width: 30rem;
+  width: 100%;
+  height: auto;
+}
+
+.explainer__text {
+  margin: 0;
+}
+
+.explainer__text code,
+.explainer__example {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.explainer__text code {
+  color: var(--accent);
+}
+
+/* Inline code reaches cards, questions and titles through the same formatter. */
+.card__label code,
+.card__comment code,
+.scene__question code,
+.scene__title code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  color: var(--accent);
+}
+
+.explainer__example-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+
+.explainer__example {
+  margin: 0;
+  padding: var(--gap);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.control--explainer {
+  align-self: flex-start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:hover,
+  .card:focus-visible {
+    transform: none;
+  }
+}
+
+/*
+ * The mirror panel: the same decisions seen as files, phase states and commits.
+ * A column beside the game on wide screens, a drawer under 800px.
+ */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--gap);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  font-size: 0.9rem;
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.panel__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.panel__toggle {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+}
+
+.panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.panel__body--collapsed {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  .panel__toggle {
+    display: none;
+  }
+
+  /* No drawer to close on a wide screen: the column is always shown. */
+  .panel__body--collapsed {
+    display: flex;
+  }
+}
+
+.panel__empty {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.panel__note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.panel__file,
+.panel__section {
+  margin: 0;
+}
+
+.panel__heading {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.panel__file code,
+.panel__commit code,
+.panel__glyph {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.panel__phases,
+.panel__commits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.panel__phase {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.panel__phase--done .panel__glyph {
+  color: var(--accent);
+}
+
+.panel__phase--running .panel__glyph,
+.panel__phase--failed .panel__glyph,
+.panel__phase--blocked .panel__glyph {
+  font-weight: 700;
+}
+
+.panel__phase--pending {
+  color: var(--ink-soft);
+}
+
+.panel__commit code {
+  overflow-wrap: anywhere;
+}

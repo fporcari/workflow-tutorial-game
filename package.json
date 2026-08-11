@@ -1,0 +1,16 @@
+{
+  "name": "workflow-tutorial-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vite": "7.3.6",
+    "typescript": "7.0.2",
+    "vitest": "3.2.7",
+    "happy-dom": "20.11.2"
+  }
+}
